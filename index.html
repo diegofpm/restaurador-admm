@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Restaurador ADMM — demo en el navegador</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js"></script>
+<style>
+  :root{
+    --bg:#F7F8FA; --panel:#FFFFFF; --panel2:#EEF0F3; --line:#DDE1E7;
+    --ink:#14161B; --muted:#5B6472; --faint:#6B7280;
+    --aqua:#0B7A6C;      /* restaurada: señal limpia */
+    --amber:#B45309;     /* ruidosa: señal degradada */
+    --aqua-dim:#E3F6F2; --amber-dim:#FDEEDD;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"IBM Plex Sans",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.5;
+    background-image:radial-gradient(circle at 15% 0%, #FFFFFF 0%, var(--bg) 55%);
+    min-height:100vh;
+  }
+  .mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+  a{color:var(--aqua)}
+
+  header{
+    padding:26px 28px 22px; border-bottom:1px solid var(--line);
+    display:flex; flex-wrap:wrap; align-items:baseline; gap:14px 22px;
+  }
+  .eyebrow{
+    font-family:"IBM Plex Mono",monospace; font-size:11.5px; letter-spacing:.16em;
+    text-transform:uppercase; color:var(--faint);
+  }
+  h1{
+    font-family:"Space Grotesk",sans-serif; font-weight:700; font-size:26px;
+    letter-spacing:-.01em; margin:2px 0 0;
+  }
+  h1 .tag{color:var(--aqua)}
+  .sub{color:var(--muted); font-size:13.5px; max-width:52ch; margin:0}
+
+  .wrap{display:grid; grid-template-columns:340px 1fr; gap:0; align-items:start; min-width:0}
+  .wrap > *{min-width:0}
+  @media (max-width:880px){ .wrap{grid-template-columns:1fr} }
+
+  /* ---- panel de control ---- */
+  .controls{
+    border-right:1px solid var(--line); padding:20px 20px 40px;
+    min-height:calc(100vh - 96px);
+  }
+  @media (max-width:880px){ .controls{border-right:none;border-bottom:1px solid var(--line);min-height:0} }
+  .group{margin-bottom:22px}
+  .group > .glabel{
+    font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--faint); display:flex; gap:8px; align-items:center;
+    margin-bottom:12px;
+  }
+  .group > .glabel::before{content:attr(data-n); color:var(--aqua); font-weight:500}
+  label.field{display:block; margin-bottom:12px; font-size:13px; color:var(--muted)}
+  label.field > span{display:block; margin-bottom:5px}
+  .row2{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+
+  input[type=number], select{
+    width:100%; background:var(--panel2); color:var(--ink); border:1px solid var(--line);
+    border-radius:7px; padding:8px 10px; font-family:"IBM Plex Mono",monospace; font-size:13px;
+  }
+  input[type=number]:focus, select:focus{outline:none; border-color:var(--aqua)}
+  input[type=range]{width:100%; accent-color:var(--aqua)}
+  input[type=file]{font-size:12.5px; color:var(--muted); width:100%}
+  input[type=file]::file-selector-button{
+    background:var(--panel2); color:var(--ink); border:1px solid var(--line);
+    border-radius:6px; padding:7px 12px; margin-right:10px; cursor:pointer;
+    font-family:inherit; font-size:12.5px;
+  }
+  .rangewrap{display:flex; align-items:center; gap:10px}
+  .rangewrap .val{font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--aqua); min-width:38px; text-align:right}
+  .check{display:flex; align-items:center; gap:9px; font-size:13px; color:var(--ink); cursor:pointer}
+  .check input{accent-color:var(--aqua); width:15px; height:15px}
+
+  .seg{display:flex; background:var(--panel2); border:1px solid var(--line); border-radius:8px; padding:3px}
+  .seg button{
+    flex:1; background:transparent; border:none; color:var(--muted); padding:7px 4px;
+    font-family:"IBM Plex Mono",monospace; font-size:12px; border-radius:6px; cursor:pointer;
+  }
+  .seg button[aria-pressed=true]{background:var(--aqua); color:#fff; font-weight:500}
+
+  details.adv{border-top:1px solid var(--line); padding-top:14px; margin-top:4px}
+  details.adv summary{
+    cursor:pointer; font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--faint); list-style:none;
+  }
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary::before{content:"+ "; color:var(--aqua)}
+  details.adv[open] summary::before{content:"– "}
+  details.adv .body{padding-top:14px}
+
+  .run{
+    width:100%; margin-top:8px; background:var(--aqua); color:#fff; border:none;
+    border-radius:9px; padding:13px; font-family:"Space Grotesk",sans-serif; font-weight:600;
+    font-size:15px; cursor:pointer; letter-spacing:.01em; transition:filter .15s, opacity .15s;
+  }
+  .run:hover:not(:disabled){filter:brightness(1.08)}
+  .run:disabled{opacity:.4; cursor:not-allowed}
+  .note{font-size:11.5px; color:var(--faint); margin-top:9px; line-height:1.45}
+
+  /* ---- área de trabajo ---- */
+  .stage{padding:24px 28px 60px}
+  .boot{
+    display:flex; align-items:center; gap:12px; color:var(--muted); font-size:14px;
+    border:1px dashed var(--line); border-radius:12px; padding:22px; font-family:"IBM Plex Mono",monospace;
+  }
+  .spinner{
+    width:16px;height:16px;border-radius:50%;border:2px solid var(--line);
+    border-top-color:var(--aqua); animation:spin .8s linear infinite; flex:none;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .readout{
+    display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 28px; margin-bottom:22px;
+  }
+  .gain{font-family:"Space Grotesk",sans-serif; font-weight:700; font-size:40px; line-height:1; color:var(--aqua)}
+  .gain small{font-size:16px; color:var(--muted); font-weight:500; margin-left:4px}
+  .gainlbl{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint)}
+  .stat{display:flex; flex-direction:column; gap:2px}
+  .stat .v{font-family:"IBM Plex Mono",monospace; font-size:18px}
+  .stat .k{font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint)}
+
+  .frames{display:grid; grid-template-columns:repeat(4,1fr); gap:16px}
+  @media (max-width:920px){ .frames{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:480px){ .frames{grid-template-columns:1fr} }
+  figure{margin:0}
+  .frame{
+    border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--panel2);
+    aspect-ratio:1/1; display:flex; align-items:center; justify-content:center; position:relative;
+  }
+  .frame.restored{border-color:var(--aqua)}
+  .frame.noisy{border-color:var(--amber)}
+  .frame canvas, .frame img{width:100%; height:100%; object-fit:contain; display:block; image-rendering:auto}
+  .frame .empty{color:var(--faint); font-family:"IBM Plex Mono",monospace; font-size:12px}
+  figcaption{
+    display:flex; align-items:center; gap:8px; margin-top:9px;
+    font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted);
+  }
+  .dot{width:8px;height:8px;border-radius:2px;flex:none}
+  .dot.aqua{background:var(--aqua)} .dot.amber{background:var(--amber)} .dot.ink{background:var(--faint)}
+  figcaption .ps{margin-left:auto; color:var(--ink)}
+
+  .tabla{margin-top:26px}
+  .tabla h3{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--faint); margin:0 0 12px}
+  .tablescroll{overflow-x:auto}
+
+  .chartcard{
+    position:relative; border:1px solid var(--line); border-radius:12px; background:var(--panel);
+    padding:14px 18px 6px; margin-bottom:22px;
+  }
+  .alfachart{width:100%; height:auto; display:block; overflow:visible}
+  .alfachart .grid-line{stroke:var(--line); stroke-width:1}
+  .alfachart .axis-line{stroke:var(--line); stroke-width:1}
+  .alfachart .tick{font-family:"IBM Plex Mono",monospace; font-size:10.5px; fill:var(--faint)}
+  .alfachart .axis-title{font-family:"IBM Plex Mono",monospace; font-size:10px; letter-spacing:.08em; text-transform:uppercase; fill:var(--faint)}
+  .alfachart .series-line{fill:none; stroke:var(--aqua); stroke-width:2; stroke-linejoin:round; stroke-linecap:round}
+  .alfachart .dot{fill:var(--aqua); stroke:var(--panel); stroke-width:2}
+  .alfachart .dot.best{fill:var(--amber)}
+  .alfachart .hit{fill:transparent; cursor:pointer}
+  .alfachart .best-guide{stroke:var(--amber); stroke-width:1; stroke-dasharray:3 3}
+  .alfachart .best-label{font-family:"IBM Plex Mono",monospace; font-size:11px; fill:var(--ink); font-weight:500}
+  .tooltip{
+    position:absolute; pointer-events:none; background:var(--ink); color:var(--bg);
+    border-radius:8px; padding:8px 10px; font-family:"IBM Plex Mono",monospace; font-size:12px;
+    line-height:1.5; white-space:nowrap; transform:translate(-50%,calc(-100% - 12px)); z-index:5;
+    box-shadow:0 6px 18px rgba(20,22,27,.18);
+  }
+  .tooltip b{font-size:13px}
+  .tooltip .trow{display:flex; gap:10px; justify-content:space-between}
+  table{width:100%; border-collapse:collapse; font-family:"IBM Plex Mono",monospace; font-size:13px}
+  th,td{text-align:right; padding:7px 12px; border-bottom:1px solid var(--line)}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--faint); font-weight:500; font-size:11px; letter-spacing:.06em; text-transform:uppercase}
+  tr.best td{color:var(--aqua)}
+  tr.best td:first-child::before{content:"▸ "}
+
+  .msg{border:1px solid #F3D19E; background:var(--amber-dim); color:#7A4A05;
+       border-radius:10px; padding:14px 16px; font-size:13.5px; margin-bottom:20px}
+  .err{border:1px solid #F3C2C2; background:#FDECEC; color:#B42318;
+       border-radius:10px; padding:14px 16px; font-size:13px; margin-bottom:20px; font-family:"IBM Plex Mono",monospace; white-space:pre-wrap}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="eyebrow">Restauración de imágenes · ruido multiplicativo</div>
+    <h1>Denoising <span class="tag">ADMM</span> + Variación Total</h1>
+  </div>
+  <p class="sub">Sube una imagen y el modelo la restaura <b>en tu propio navegador</b> — el cómputo corre aquí con Python (Pyodide), sin enviar nada a ningún servidor.</p>
+</header>
+
+<div class="wrap">
+  <!-- ================= CONTROLES ================= -->
+  <aside class="controls">
+    <div class="group">
+      <div class="glabel" data-n="01">Imagen</div>
+      <label class="field">
+        <input type="file" id="file" accept="image/*,.heic,.heif,.tif,.tiff">
+      </label>
+      <div class="note">JPG, PNG, WEBP, BMP, GIF, HEIC/HEIF y TIFF.</div>
+      <label class="field">
+        <span>Tamaño de trabajo (px)</span>
+        <select id="size">
+          <option value="128" selected>128 × 128 · rápido</option>
+          <option value="192">192 × 192</option>
+          <option value="256">256 × 256 · lento</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="group">
+      <div class="glabel" data-n="02">Ruido</div>
+      <label class="check"><input type="checkbox" id="addnoise" checked>
+        Agregar ruido sintético (demo)</label>
+      <div class="note">Ensucia una imagen limpia con ruido Gamma y mide el PSNR. Desactívalo si tu imagen ya trae ruido real.</div>
+      <label class="field" id="Lwrap" style="margin-top:12px">
+        <span>Nivel de ruido L <span class="mono" style="color:var(--faint)">(mayor = menos ruido)</span></span>
+        <div class="rangewrap"><input type="range" id="L" min="10" max="300" step="10" value="100"><span class="val mono" id="Lval">100</span></div>
+      </label>
+    </div>
+
+    <div class="group">
+      <div class="glabel" data-n="03">Alfa · regularización TV</div>
+      <div class="seg" role="tablist">
+        <button id="mFijo" aria-pressed="true">Alfa fijo</button>
+        <button id="mGrid" aria-pressed="false">Grid search</button>
+      </div>
+      <div id="fijoWrap" style="margin-top:12px">
+        <label class="field"><span>alfa</span>
+          <input type="number" id="alfa" value="0.1" min="0.001" max="2" step="0.01"></label>
+      </div>
+      <div id="gridWrap" class="hidden" style="margin-top:12px">
+        <div class="row2">
+          <label class="field"><span>alfa min</span><input type="number" id="alfaMin" value="0.01" min="0.001" step="0.01"></label>
+          <label class="field"><span>alfa max</span><input type="number" id="alfaMax" value="0.3" min="0.001" step="0.01"></label>
+        </div>
+        <label class="field"><span># de alfas a probar</span>
+          <div class="rangewrap"><input type="range" id="nAlfas" min="3" max="20" step="1" value="6"><span class="val mono" id="nAlfasVal">6</span></div></label>
+      </div>
+    </div>
+
+    <details class="adv">
+      <summary>Hiperparámetros avanzados</summary>
+      <div class="body">
+        <div class="row2">
+          <label class="field"><span>rho_1</span><input type="number" id="ro1" value="1.0" step="0.1"></label>
+          <label class="field"><span>rho_2</span><input type="number" id="ro2" value="1.0" step="0.1"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span>mu</span><input type="number" id="mu" value="1.0" step="0.1"></label>
+          <label class="field"><span>mu_mode</span>
+            <select id="muMode"><option value="fixed" selected>fixed</option><option value="mean">mean</option></select></label>
+        </div>
+        <label class="check" style="margin-bottom:12px"><input type="checkbox" id="nonneg" checked> Proyectar u ≥ 0</label>
+        <div class="row2">
+          <label class="field"><span>max_iter</span><input type="number" id="maxIter" value="300" min="10" step="50"></label>
+          <label class="field"><span>min_iter</span><input type="number" id="minIter" value="20" min="1" step="5"></label>
+        </div>
+        <div class="row2">
+          <label class="field"><span>eps</span><input type="number" id="eps" value="0.000001" step="0.000001"></label>
+          <label class="field"><span>seed</span><input type="number" id="seed" value="0" step="1"></label>
+        </div>
+      </div>
+    </details>
+
+    <button class="run" id="run" disabled>Cargando entorno…</button>
+    <div class="note" id="perfnote">La primera carga baja Python y las librerías (~15&nbsp;MB). Después queda en caché. Tamaños grandes + grid search tardan más porque el cómputo corre en tu equipo.</div>
+  </aside>
+
+  <!-- ================= ESCENARIO ================= -->
+  <main class="stage">
+    <div class="boot" id="boot"><div class="spinner"></div><span id="bootmsg">Iniciando entorno de cómputo…</span></div>
+
+    <div id="msg" class="msg hidden"></div>
+    <div id="err" class="err hidden"></div>
+
+    <div id="results" class="hidden">
+      <div class="readout">
+        <div>
+          <div class="gainlbl">Mejora de PSNR</div>
+          <div class="gain" id="gain">—</div>
+        </div>
+        <div class="stat"><span class="v" id="sAlfa">—</span><span class="k">alfa usado</span></div>
+        <div class="stat"><span class="v" id="sIters">—</span><span class="k">iteraciones</span></div>
+        <div class="stat"><span class="v" id="sTime">—</span><span class="k">tiempo</span></div>
+      </div>
+
+      <div class="frames">
+        <figure id="figOrig">
+          <div class="frame"><span class="empty">original</span></div>
+          <figcaption><span class="dot ink"></span>Original</figcaption>
+        </figure>
+        <figure>
+          <div class="frame"><canvas id="cGray"></canvas></div>
+          <figcaption><span class="dot ink"></span>Escala de grises</figcaption>
+        </figure>
+        <figure>
+          <div class="frame noisy"><canvas id="cNoisy"></canvas></div>
+          <figcaption><span class="dot amber"></span>Ruidosa<span class="ps mono" id="psNoisy"></span></figcaption>
+        </figure>
+        <figure>
+          <div class="frame restored"><canvas id="cRest"></canvas></div>
+          <figcaption><span class="dot aqua"></span>Restaurada<span class="ps mono" id="psRest"></span></figcaption>
+        </figure>
+      </div>
+
+      <div class="tabla hidden" id="tablaWrap">
+        <h3>Barrido de alfa</h3>
+        <div class="chartcard">
+          <svg id="alfaChart" class="alfachart" viewBox="0 0 640 260" preserveAspectRatio="xMidYMid meet" role="img" aria-label="PSNR contra alfa"></svg>
+          <div class="tooltip hidden" id="chartTip"></div>
+        </div>
+        <div class="tablescroll">
+          <table><thead><tr><th>alfa</th><th>PSNR (dB)</th><th>iter</th></tr></thead>
+          <tbody id="tablaBody"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<canvas id="scratch" class="hidden"></canvas>
+
+<script type="text/python-source" id="pysrc">
+import numpy as np
+import scipy.sparse as sp
+import scipy.sparse.linalg as spla
+
+
+def build_Dx(a, b, fmt="csr"):
+    m = a * b
+    rows, cols, dat = [], [], []
+    for i in range(a):
+        base = i * b
+        for j in range(b - 1):
+            idx = base + j
+            idxR = base + j + 1
+            rows += [idx, idx]
+            cols += [idxR, idx]
+            dat += [1.0, -1.0]
+    return sp.coo_matrix((dat, (rows, cols)), shape=(m, m)).asformat(fmt)
+
+
+def build_Dy(a, b, fmt="csr"):
+    m = a * b
+    top = (a - 1) * b
+    i = np.arange(top)
+    rows = np.concatenate([i, i])
+    cols = np.concatenate([i + b, i])
+    dat = np.concatenate([np.ones(top), -np.ones(top)])
+    return sp.coo_matrix((dat, (rows, cols)), shape=(m, m)).asformat(fmt)
+
+
+def build_D_tv_isotropic(a, b, fmt="csr"):
+    Dx = build_Dx(a, b, fmt=fmt)
+    Dy = build_Dy(a, b, fmt=fmt)
+    return sp.vstack([Dx, Dy], format=fmt)
+
+
+def shrink_isotropic(z, tau, eps=1e-12):
+    z = np.asarray(z, dtype=np.float64).reshape(-1)
+    m = z.size // 2
+    zx, zy = z[:m], z[m:]
+    nrm = np.sqrt(zx * zx + zy * zy)
+    scale = np.maximum(nrm - tau, 0.0) / (nrm + eps)
+    return np.concatenate([scale * zx, scale * zy])
+
+
+def solve_spd_large(A, b, rtol=1e-6, atol=0.0, maxiter=10000, use_jacobi=True):
+    A = A.tocsr() if sp.issparse(A) else sp.csr_matrix(A)
+    n = A.shape[0]
+    rhs = np.asarray(b, dtype=np.float64).reshape(-1)
+    M = None
+    if use_jacobi:
+        d = A.diagonal()
+        d = np.where(np.abs(d) < 1e-12, 1.0, d)
+        M = spla.LinearOperator((n, n), matvec=lambda x: x / d)
+    x, info = spla.cg(A, rhs, M=M, rtol=rtol, atol=atol, maxiter=maxiter)
+    return x
+
+
+def ADMM(img_noisy, ro_1=1.0, ro_2=1.0, alfa=0.05, mu=1.0, mu_mode="fixed",
+         project_nonneg=True, max_iter=500, eps=1e-6, min_iter=20, A=None,
+         epsF=1e-12, cg_rtol=1e-6, cg_maxiter=10000):
+    img = np.asarray(img_noisy, dtype=np.float64)
+    a, b = img.shape
+    m = a * b
+    f = img.reshape(-1)
+    f_safe = np.clip(f, epsF, None)
+    F = sp.diags(f_safe, 0, shape=(m, m), format="csr")
+    Ft = F.T
+    Im = sp.eye(m, format="csr")
+    if A is None:
+        A = Im
+    At = A.T
+    D = build_D_tv_isotropic(a, b, fmt="csr")
+    Dt = D.T
+    u = f_safe.copy()
+    p = D @ u
+    lambda1 = np.zeros(m)
+    lambda2 = np.zeros(2 * m)
+    ones = np.ones(m)
+    AA = (ro_1 * (At @ A) + ro_2 * (Dt @ D)).tocsr()
+    diag_w = 1.0 + ro_1 * (f_safe * f_safe)
+    tau = alfa / ro_2
+    stop = np.inf
+    k = 0
+    w = np.ones(m)
+    while (k < max_iter) and ((k < min_iter) or (stop > eps)):
+        u_prev = u.copy()
+        mu_k = mu if mu_mode == "fixed" else float(np.mean(w))
+        rhs_w = mu_k * ones - (Ft @ lambda1) + ro_1 * (Ft @ (A @ u))
+        w = rhs_w / diag_w
+        z = (D @ u) + (1.0 / ro_2) * lambda2
+        p = shrink_isotropic(z, tau)
+        rhs_u = (At @ lambda1) - (Dt @ lambda2) + ro_1 * (At @ (F @ w)) + ro_2 * (Dt @ p)
+        u = solve_spd_large(AA, rhs_u, rtol=cg_rtol, maxiter=cg_maxiter)
+        if project_nonneg:
+            np.maximum(u, 0.0, out=u)
+        lambda1 = lambda1 + ro_1 * ((F @ w) - (A @ u))
+        lambda2 = lambda2 + ro_2 * ((D @ u) - p)
+        stop = np.linalg.norm(u - u_prev, 2) / (np.linalg.norm(u_prev, 2) + 1e-12)
+        k += 1
+    return u.reshape(a, b), k
+
+
+def compute_psnr(u, u_t):
+    u = np.asarray(u, dtype=np.float64)
+    u_t = np.asarray(u_t, dtype=np.float64)
+    u_vec = u.reshape(-1)
+    u_t_vec = u_t.reshape(-1)
+    m = u_vec.size
+    mse = np.sum((u_vec - u_t_vec) ** 2) / m
+    if mse == 0:
+        return float("inf")
+    max_val = max(np.max(u_vec), np.max(u_t_vec))
+    return 10 * np.log10((max_val ** 2) / mse)
+
+
+def generar_ruido_multiplicativo(img0, L, seed=None):
+    rng = np.random.default_rng(seed)
+    eta = rng.gamma(shape=L, scale=1.0 / L, size=img0.shape)
+    return img0 * eta
+
+
+def procesar(flat, p):
+    h = int(p["h"]); w = int(p["w"])
+    img0 = np.asarray(flat, dtype=np.float64).reshape(h, w)
+    img0 = np.clip(img0, 1e-3, 1.0)
+    agregar = bool(p["agregar_ruido"])
+    if agregar:
+        ref = img0
+        noisy = generar_ruido_multiplicativo(img0, L=int(p["L"]), seed=int(p["seed"]))
+    else:
+        ref = None
+        noisy = img0
+    kw = dict(ro_1=float(p["ro_1"]), ro_2=float(p["ro_2"]), mu=float(p["mu"]),
+              mu_mode=str(p["mu_mode"]), project_nonneg=bool(p["project_nonneg"]),
+              max_iter=int(p["max_iter"]), min_iter=int(p["min_iter"]),
+              eps=float(p["eps"]), cg_rtol=1e-6, cg_maxiter=10000)
+    tabla = None
+    if str(p["modo"]) == "fijo":
+        u, iters = ADMM(noisy, alfa=float(p["alfa"]), **kw)
+        alfa_usado = float(p["alfa"])
+    else:
+        alfas = list(np.geomspace(float(p["alfa_min"]), float(p["alfa_max"]), int(p["n_alfas"])))
+        tabla = []
+        mejor = None
+        for a in alfas:
+            uh, it = ADMM(noisy, alfa=a, **kw)
+            ps = float(compute_psnr(ref, uh))
+            tabla.append({"alfa": round(a, 5), "psnr": round(ps, 2), "iters": it})
+            if mejor is None or ps > mejor["psnr"]:
+                mejor = {"alfa": a, "psnr": ps, "iters": it, "u": uh}
+        u = mejor["u"]; iters = mejor["iters"]; alfa_usado = mejor["alfa"]
+    return {
+        "noisy": noisy.reshape(-1).tolist(),
+        "restored": u.reshape(-1).tolist(),
+        "alfa": float(alfa_usado),
+        "iters": int(iters),
+        "psnr_restaurada": (float(compute_psnr(ref, u)) if ref is not None else None),
+        "psnr_ruidosa": (float(compute_psnr(ref, noisy)) if ref is not None else None),
+        "tabla": tabla,
+    }
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+let pyodide = null, procesar = null, currentDrawable = null;
+
+// ---------- carga de Pyodide ----------
+async function boot(){
+  try{
+    pyodide = await loadPyodide();
+    $("bootmsg").textContent = "Descargando NumPy y SciPy…";
+    await pyodide.loadPackage(["numpy","scipy"]);
+    $("bootmsg").textContent = "Preparando el modelo…";
+    pyodide.runPython($("pysrc").textContent);
+    procesar = pyodide.globals.get("procesar");
+    $("boot").classList.add("hidden");
+    $("run").textContent = "Restaurar";
+    updateRunState();
+  }catch(e){
+    $("boot").classList.add("hidden");
+    showErr("No se pudo cargar el entorno de cómputo.\n" + e);
+  }
+}
+boot();
+
+// ---------- UI wiring ----------
+$("L").oninput = e => $("Lval").textContent = e.target.value;
+$("nAlfas").oninput = e => $("nAlfasVal").textContent = e.target.value;
+
+let modo = "fijo";
+function setModo(m){
+  modo = m;
+  $("mFijo").setAttribute("aria-pressed", m==="fijo");
+  $("mGrid").setAttribute("aria-pressed", m==="grid");
+  $("fijoWrap").classList.toggle("hidden", m!=="fijo");
+  $("gridWrap").classList.toggle("hidden", m!=="grid");
+}
+$("mFijo").onclick = () => setModo("fijo");
+$("mGrid").onclick = () => setModo("grid");
+
+$("addnoise").onchange = e => $("Lwrap").style.opacity = e.target.checked ? "1" : ".4";
+
+$("file").onchange = async e => {
+  const f = e.target.files[0];
+  if(!f) return;
+  hideErr();
+  const fig = $("figOrig").querySelector(".frame");
+  fig.innerHTML = `<span class="empty">decodificando…</span>`;
+  currentDrawable = null;
+  updateRunState();
+  try{
+    currentDrawable = await decodeFile(f);
+    fig.innerHTML = `<img src="${drawableToDataURL(currentDrawable)}" alt="original">`;
+    $("results").classList.remove("hidden");
+  }catch(err){
+    fig.innerHTML = `<span class="empty">original</span>`;
+    showErr("No se pudo leer esta imagen. Formatos soportados: JPG, PNG, WEBP, BMP, GIF, HEIC/HEIF, TIFF.\n" + err);
+  }
+  updateRunState();
+};
+
+function updateRunState(){
+  $("run").disabled = !(pyodide && procesar && currentDrawable);
+}
+
+// ---------- carga/decodificación de archivo -> <img> o <canvas> dibujable ----------
+function loadImage(src){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("no se pudo decodificar"));
+    img.src = src;
+  });
+}
+
+async function decodeFile(file){
+  const name = file.name.toLowerCase();
+  const isHeic = name.endsWith(".heic") || name.endsWith(".heif") ||
+                 file.type === "image/heic" || file.type === "image/heif";
+  const isTiff = name.endsWith(".tif") || name.endsWith(".tiff") || file.type === "image/tiff";
+
+  if(isHeic){
+    const converted = await heic2any({ blob: file, toType: "image/png" });
+    const img = await loadImage(URL.createObjectURL(converted));
+    return { img };
+  }
+  if(isTiff){
+    const buf = await file.arrayBuffer();
+    const ifds = UTIF.decode(buf);
+    UTIF.decodeImage(buf, ifds[0]);
+    const rgba = UTIF.toRGBA8(ifds[0]);
+    const canvas = document.createElement("canvas");
+    canvas.width = ifds[0].width; canvas.height = ifds[0].height;
+    const ctx = canvas.getContext("2d");
+    const imgData = ctx.createImageData(canvas.width, canvas.height);
+    imgData.data.set(rgba);
+    ctx.putImageData(imgData, 0, 0);
+    return { canvas };
+  }
+  // jpg / png / webp / bmp / gif: el navegador ya sabe decodificarlos
+  const img = await loadImage(URL.createObjectURL(file));
+  return { img };
+}
+
+function drawableToDataURL(d){
+  return d.canvas ? d.canvas.toDataURL() : d.img.src;
+}
+
+// ---------- drawable -> gris [0,1] al tamaño de trabajo ----------
+function grayFromDrawable(d, size){
+  const c = $("scratch"); c.width = size; c.height = size;
+  const ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(d.canvas || d.img, 0, 0, size, size);
+  const data = ctx.getImageData(0,0,size,size).data;
+  const out = new Float64Array(size*size);
+  for(let i=0, j=0; i<data.length; i+=4, j++){
+    // luminancia Rec.709 (como skimage.rgb2gray), normalizada a [0,1]
+    out[j] = (0.2125*data[i] + 0.7154*data[i+1] + 0.0721*data[i+2]) / 255;
+  }
+  return out;
+}
+
+// ---------- render gris [0,1] -> canvas ----------
+function renderGray(canvas, flat, w, h){
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const im = ctx.createImageData(w,h);
+  for(let i=0;i<flat.length;i++){
+    let v = Math.max(0, Math.min(1, flat[i])) * 255;
+    im.data[i*4]=v; im.data[i*4+1]=v; im.data[i*4+2]=v; im.data[i*4+3]=255;
+  }
+  ctx.putImageData(im,0,0);
+}
+
+function showMsg(t){ $("msg").textContent = t; $("msg").classList.remove("hidden"); }
+function hideMsg(){ $("msg").classList.add("hidden"); }
+function showErr(t){ $("err").textContent = t; $("err").classList.remove("hidden"); }
+function hideErr(){ $("err").classList.add("hidden"); }
+
+// ---------- gráfica: PSNR vs alfa (barrido del grid search) ----------
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs){
+  const el = document.createElementNS(SVG_NS, tag);
+  for(const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function niceStep(range, targetTicks){
+  const raw = range / targetTicks;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  for(const m of [1, 2, 2.5, 5, 10]){
+    if(raw <= m * mag) return m * mag;
+  }
+  return 10 * mag;
+}
+
+function renderAlfaChart(tabla){
+  const svg = $("alfaChart");
+  svg.innerHTML = "";
+  const data = tabla.slice().sort((a,b) => a.alfa - b.alfa);
+
+  const W = 640, H = 260;
+  const padL = 46, padR = 16, padT = 16, padB = 34;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+
+  const logs = data.map(d => Math.log10(d.alfa));
+  const logMin = Math.min(...logs), logMax = Math.max(...logs);
+  const logSpan = (logMax - logMin) || 1;
+  const x = lg => padL + ((lg - logMin) / logSpan) * plotW;
+
+  const psnrs = data.map(d => d.psnr);
+  let pMin = Math.min(...psnrs), pMax = Math.max(...psnrs);
+  if(pMax - pMin < 1e-6){ pMin -= 1; pMax += 1; }
+  const pad = (pMax - pMin) * 0.15;
+  pMin -= pad; pMax += pad;
+  const y = v => padT + plotH - ((v - pMin) / (pMax - pMin)) * plotH;
+
+  // gridlines + ticks del eje Y (PSNR)
+  const step = niceStep(pMax - pMin, 4);
+  const firstTick = Math.ceil(pMin / step) * step;
+  for(let v = firstTick; v <= pMax; v += step){
+    const yy = y(v);
+    svg.appendChild(svgEl("line", { class:"grid-line", x1:padL, x2:W-padR, y1:yy, y2:yy }));
+    const t = svgEl("text", { class:"tick", x:padL-8, y:yy+3, "text-anchor":"end" });
+    t.textContent = (Math.round(v*10)/10).toString();
+    svg.appendChild(t);
+  }
+  svg.appendChild(svgEl("line", { class:"axis-line", x1:padL, x2:padL, y1:padT, y2:H-padB }));
+  svg.appendChild(svgEl("line", { class:"axis-line", x1:padL, x2:W-padR, y1:H-padB, y2:H-padB }));
+
+  // ticks del eje X (alfa, escala log): extremos + el punto con mejor PSNR
+  const best = data.reduce((a,b) => (b.psnr > a.psnr ? b : a), data[0]);
+  const xTicks = new Set([data[0], data[data.length-1], best]);
+  xTicks.forEach(d => {
+    const xx = x(Math.log10(d.alfa));
+    const t = svgEl("text", { class:"tick", x:xx, y:H-padB+16, "text-anchor":"middle" });
+    t.textContent = (+d.alfa).toPrecision(2);
+    svg.appendChild(t);
+  });
+  const xTitle = svgEl("text", { class:"axis-title", x:padL+plotW/2, y:H-4, "text-anchor":"middle" });
+  xTitle.textContent = "alfa (escala log)";
+  svg.appendChild(xTitle);
+  const yTitle = svgEl("text", { class:"axis-title", x:0, y:0, "text-anchor":"middle" });
+  yTitle.setAttribute("transform", `translate(14,${padT+plotH/2}) rotate(-90)`);
+  yTitle.textContent = "PSNR (dB)";
+  svg.appendChild(yTitle);
+
+  // guía + etiqueta directa del mejor punto
+  const bx = x(Math.log10(best.alfa)), by = y(best.psnr);
+  svg.appendChild(svgEl("line", { class:"best-guide", x1:bx, x2:bx, y1:by, y2:H-padB }));
+  const label = svgEl("text", {
+    class:"best-label", x:bx, y: by - 14 < padT+10 ? by + 20 : by - 12,
+    "text-anchor": bx > W - padR - 90 ? "end" : (bx < padL + 90 ? "start" : "middle"),
+  });
+  label.textContent = `mejor · α=${(+best.alfa).toPrecision(3)} · ${best.psnr.toFixed(1)} dB`;
+  svg.appendChild(label);
+
+  // línea de la serie
+  const pathD = data.map((d,i) => `${i===0?"M":"L"}${x(Math.log10(d.alfa)).toFixed(2)},${y(d.psnr).toFixed(2)}`).join(" ");
+  svg.appendChild(svgEl("path", { class:"series-line", d:pathD }));
+
+  // puntos + capa de hover
+  const tip = $("chartTip");
+  data.forEach(d => {
+    const xx = x(Math.log10(d.alfa)), yy = y(d.psnr);
+    const isBest = d === best;
+    svg.appendChild(svgEl("circle", { class:"dot" + (isBest?" best":""), cx:xx, cy:yy, r:4 }));
+    const hit = svgEl("circle", { class:"hit", cx:xx, cy:yy, r:14 });
+    hit.addEventListener("pointerenter", () => showTip(d, xx, yy));
+    hit.addEventListener("pointermove", () => showTip(d, xx, yy));
+    hit.addEventListener("pointerleave", () => tip.classList.add("hidden"));
+    svg.appendChild(hit);
+  });
+
+  function showTip(d, xx, yy){
+    const box = svg.getBoundingClientRect();
+    const card = svg.parentElement.getBoundingClientRect();
+    const px = box.left - card.left + (xx / W) * box.width;
+    const py = box.top - card.top + (yy / H) * box.height;
+    tip.style.left = px + "px";
+    tip.style.top = py + "px";
+    tip.innerHTML = `<div class="trow"><span>alfa</span><b>${(+d.alfa).toPrecision(4)}</b></div>` +
+                     `<div class="trow"><span>PSNR</span><b>${d.psnr.toFixed(2)} dB</b></div>` +
+                     `<div class="trow"><span>iter</span><b>${d.iters}</b></div>`;
+    tip.classList.remove("hidden");
+  }
+}
+
+// ---------- ejecutar ----------
+$("run").onclick = async () => {
+  hideMsg(); hideErr();
+  const addnoise = $("addnoise").checked;
+  if(modo==="grid" && !addnoise){
+    showMsg("El grid search necesita una imagen limpia de referencia para puntuar cada alfa por PSNR. Activa «Agregar ruido sintético», o usa «Alfa fijo» con tu imagen real.");
+    return;
+  }
+  const size = parseInt($("size").value,10);
+  $("run").disabled = true;
+  const prev = $("run").textContent;
+  $("run").textContent = "Procesando…";
+  await new Promise(r => setTimeout(r, 60)); // deja pintar el estado antes de bloquear
+
+  try{
+    const flat = grayFromDrawable(currentDrawable, size);
+    renderGray($("cGray"), flat, size, size);
+    const params = {
+      h:size, w:size, agregar_ruido:addnoise, L:parseInt($("L").value,10),
+      seed:parseInt($("seed").value,10), modo:modo,
+      alfa:parseFloat($("alfa").value), alfa_min:parseFloat($("alfaMin").value),
+      alfa_max:parseFloat($("alfaMax").value), n_alfas:parseInt($("nAlfas").value,10),
+      ro_1:parseFloat($("ro1").value), ro_2:parseFloat($("ro2").value),
+      mu:parseFloat($("mu").value), mu_mode:$("muMode").value,
+      project_nonneg:$("nonneg").checked, max_iter:parseInt($("maxIter").value,10),
+      min_iter:parseInt($("minIter").value,10), eps:parseFloat($("eps").value),
+    };
+    const t0 = performance.now();
+    const pyParams = pyodide.toPy(params);
+    const proxy = procesar(flat, pyParams);
+    const res = proxy.toJs({dict_converter: Object.fromEntries});
+    proxy.destroy(); pyParams.destroy();
+    const dt = (performance.now()-t0)/1000;
+
+    renderGray($("cNoisy"), res.noisy, size, size);
+    renderGray($("cRest"),  res.restored, size, size);
+
+    $("results").classList.remove("hidden");
+    $("sAlfa").textContent  = (+res.alfa).toPrecision(3);
+    $("sIters").textContent = res.iters;
+    $("sTime").textContent  = dt.toFixed(1) + " s";
+
+    if(res.psnr_restaurada !== null){
+      const gain = res.psnr_restaurada - res.psnr_ruidosa;
+      $("gain").innerHTML = "+" + gain.toFixed(1) + "<small> dB</small>";
+      $("psRest").textContent  = res.psnr_restaurada.toFixed(2) + " dB";
+      $("psNoisy").textContent = res.psnr_ruidosa.toFixed(2) + " dB";
+      $("figOrig").classList.remove("hidden");
+    }else{
+      $("gain").innerHTML = "—";
+      $("psRest").textContent = ""; $("psNoisy").textContent = "";
+    }
+
+    if(res.tabla){
+      const body = $("tablaBody"); body.innerHTML = "";
+      let best = -Infinity; res.tabla.forEach(r => best = Math.max(best, r.psnr));
+      res.tabla.forEach(r => {
+        const tr = document.createElement("tr");
+        if(r.psnr === best) tr.className = "best";
+        tr.innerHTML = `<td>${(+r.alfa).toPrecision(3)}</td><td>${r.psnr.toFixed(2)}</td><td>${r.iters}</td>`;
+        body.appendChild(tr);
+      });
+      renderAlfaChart(res.tabla);
+      $("tablaWrap").classList.remove("hidden");
+    }else{
+      $("tablaWrap").classList.add("hidden");
+    }
+  }catch(e){
+    showErr("Error al procesar:\n" + e);
+  }finally{
+    $("run").textContent = prev;
+    $("run").disabled = false;
+  }
+};
+</script>
+</body>
+</html>

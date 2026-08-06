@@ -131,6 +131,21 @@
   .stat .v{font-family:"IBM Plex Mono",monospace; font-size:18px}
   .stat .k{font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint)}
 
+  .db-note{
+    margin:-8px 0 22px;
+    max-width:78ch;
+    padding:10px 12px;
+    border-left:3px solid var(--aqua);
+    background:var(--aqua-dim);
+    border-radius:0 8px 8px 0;
+    color:var(--muted);
+    font-size:12.5px;
+  }
+  
+  .db-note strong{
+    color:var(--ink);
+  }
+  
   .frames{display:grid; grid-template-columns:repeat(4,1fr); gap:16px}
   @media (max-width:920px){ .frames{grid-template-columns:repeat(2,1fr)} }
   @media (max-width:480px){ .frames{grid-template-columns:1fr} }

@@ -46,7 +46,7 @@ trabaja en el caso de **denoising**, es decir $A=I$.
 ### 2.2 Modelo convexo propuesto (Che–Tang)
 
 Siguiendo el desacoplamiento de Zhao et al. (modelo ZWN), se escribe
-$Fw=Au$ con $F=\operatorname{diag}(f)$ y $w$ una variable auxiliar que cumple
+$Fw=Au$ con $F=\mathrm{diag}(f)$ y $w$ una variable auxiliar que cumple
 $[w]_i\approx 1/[\eta]_i$. El modelo convexo propuesto es (ec. (7) de [1]):
 
 $$
@@ -111,7 +111,7 @@ $$
   $z=Du+\lambda_2/\rho_2$ y umbral $\tau=\alpha/\rho_2$:
 
 $$
-[p]_i=\max\!\Big\{\lVert z_i\rVert_2-\tau,\,0\Big\}\,\frac{z_i}{\lVert z_i\rVert_2}.
+[p]_i=\max\!\left\{\lVert z_i\rVert_2-\tau,\,0\right\}\,\frac{z_i}{\lVert z_i\rVert_2}.
 $$
 
 - **Actualizaciones duales:**
@@ -132,7 +132,7 @@ $$
 | Símbolo (tesis/artículo) | Variable en el código | Notas |
 |---|---|---|
 | $f$ (imagen ruidosa) | `f`, `f_safe` | `f_safe = clip(f, eps, ·)` evita ceros |
-| $F=\operatorname{diag}(f)$ | `F = sp.diags(f_safe)` | matriz diagonal $m\times m$ |
+| $F=\mathrm{diag}(f)$ | `F = sp.diags(f_safe)` | matriz diagonal $m\times m$ |
 | $A$ (desenfoque) | `A` (por omisión `Im`) | la app usa $A=I$ (denoising) |
 | $D=[D_h;D_v]$ | `build_D_tv_isotropic` | diferencias finitas, $2m\times m$ |
 | $u$ | `u` | inicial `u = f_safe` |
@@ -172,7 +172,7 @@ para que el comportamiento numérico sea reproducible y comparable con [1].
 
 4. **Manejo de $\mu$.** `mu_mode="fixed"` usa $\mu$ constante (por omisión
    $\mu=1$, coherente con $\mathbb{E}[w]\approx 1$ cuando $\mathbb{E}[\eta]=1$);
-   `mu_mode="mean"` recalcula $\mu=\operatorname{mean}(w)$ en cada iteración, más
+   `mu_mode="mean"` recalcula $\mu=\mathrm{mean}(w)$ en cada iteración, más
    cercano a la definición «$\mu$ es la media de $w$».
 
 5. **TV isotrópica únicamente ($\beta=2$).** La variante anisotrópica $\beta=1$
@@ -191,11 +191,14 @@ para que el comportamiento numérico sea reproducible y comparable con [1].
 ## 5. Ruido y métrica
 
 - **Ruido multiplicativo Gamma.** Se genera $\eta\sim\Gamma(\text{shape}=L,\ \text{scale}=1/L)$,
-  de modo que $\mathbb{E}[\eta]=1$ y $\operatorname{Var}[\eta]=1/L$. Un $L$ mayor
+  de modo que $\mathbb{E}[\eta]=1$ y $\mathrm{Var}(\eta)=1/L$. Un $L$ mayor
   implica **menos** ruido. Coincide con el modelo Gamma del artículo (`gamrnd`).
-- **PSNR — El artículo [1] define
+- **PSNR.** El artículo [1] define:
 
-  $$\mathrm{PSNR}=10\log_{10}\!\frac{\max_i\{[u]_i,[\hat u]_i\}}{\tfrac{1}{m}\sum_{i=1}^m([u]_i-[\hat u]_i)^2},$$
+  $$
+  \mathrm{PSNR}=10\log_{10}\!\frac{\max_i\{[u]_i,[\hat u]_i\}}{\tfrac{1}{m}\sum_{i=1}^m([u]_i-[\hat u]_i)^2}.
+  $$
+
 ---
 
 ## 6. Hiperparámetros de la interfaz
@@ -236,9 +239,10 @@ El repositorio es estático (un solo `index.html`). Para publicarlo, en
 
 ```
 restaurador-admm/
-├── index.html     # aplicación completa (UI + ADMM en Python/Pyodide)
-├── README.md      # este archivo
-└── LICENSE        # licencia MIT
+├── index.html       # aplicación completa (UI + ADMM en Python/Pyodide)
+├── README.md        # documentación del proyecto
+├── Referencias.BIB  # bibliografía utilizada
+└── LICENSE          # licencia MIT
 ```
 
 El núcleo numérico está embebido en `index.html`, en el bloque
@@ -278,3 +282,11 @@ bloques**. La teoría clásica de convergencia de ADMM en [2] está formulada pa
 **dos bloques**; el análisis de convergencia del esquema de tres bloques se
 desarrolla en la tesis. Esta demo sirve como verificación numérica del método,
 no como prueba de convergencia.
+
+---
+
+## 11. Licencia
+
+El código de este repositorio se distribuye bajo la **licencia MIT**. Consulta el
+archivo [`LICENSE`](LICENSE) para conocer los términos completos. Las obras,
+artículos y bibliografía citados conservan sus respectivos derechos y licencias.

@@ -197,9 +197,17 @@ para que el comportamiento numérico sea reproducible y comparable con [1].
   implica **menos** ruido. Coincide con el modelo Gamma del artículo (`gamrnd`).
 - **PSNR.** El artículo [1] define:
 
-  $$
-  \mathrm{PSNR}=10\log_{10}\!\frac{\max_i\{[u]_i,[\hat u]_i\}}{\tfrac{1}{m}\sum_{i=1}^m([u]_i-[\hat u]_i)^2}.
-  $$
+```math
+\mathrm{PSNR}
+=
+10\log_{10}\left(
+\frac{
+\max_{i}\left([u]_i,[\hat{u}]_i\right)
+}{
+\frac{1}{m}\sum_{i=1}^{m}\left([u]_i-[\hat{u}]_i\right)^2
+}
+\right)
+```
 
 ---
 

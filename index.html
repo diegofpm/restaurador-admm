@@ -447,7 +447,7 @@ def compute_psnr(u, u_t):
     if mse == 0:
         return float("inf")
     max_val = max(np.max(u_vec), np.max(u_t_vec))
-    return 10 * np.log10((max_val ** 2) / mse)
+    return 10 * np.log10((max_val) / mse)
 
 
 def generar_ruido_multiplicativo(img0, L, seed=None):

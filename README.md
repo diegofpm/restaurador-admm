@@ -111,8 +111,10 @@ $$
   $z=Du+\lambda_2/\rho_2$ y umbral $\tau=\alpha/\rho_2$:
 
 $$
-[p]_i=\max\!\left\{\lVert z_i\rVert_2-\tau,\,0\right\}\,\frac{z_i}{\lVert z_i\rVert_2}.
+[p]_i=\max(\lVert z_i\rVert_2-\tau,0)\,\frac{z_i}{\lVert z_i\rVert_2}.
 $$
+
+Por convenio, si $z_i=0$, se toma $[p]_i=0$.
 
 - **Actualizaciones duales:**
 

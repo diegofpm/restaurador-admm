@@ -209,6 +209,12 @@ para que el comportamiento numérico sea reproducible y comparable con [1].
 \right)
 ```
 
+**Interpretación de dB.** El decibelio (dB) expresa una relación en escala
+logarítmica. En el PSNR, un valor mayor indica un error menor y, por tanto, una
+imagen restaurada más cercana a la imagen de referencia. Una mejora de
+$10\,\mathrm{dB}$ equivale a multiplicar por 10 la relación entre la señal y el
+error.
+
 ---
 
 ## 6. Hiperparámetros de la interfaz

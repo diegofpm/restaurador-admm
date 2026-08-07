@@ -149,6 +149,9 @@
   .frames{display:grid; grid-template-columns:repeat(4,1fr); gap:16px}
   @media (max-width:920px){ .frames{grid-template-columns:repeat(2,1fr)} }
   @media (max-width:480px){ .frames{grid-template-columns:1fr} }
+  .frames.n3{grid-template-columns:repeat(3,1fr)}
+  @media (max-width:920px){ .frames.n3{grid-template-columns:repeat(2,1fr)} }
+  @media (max-width:480px){ .frames.n3{grid-template-columns:1fr} }
   figure{margin:0}
   .frame{
     border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--panel2);
@@ -229,9 +232,10 @@
       <label class="field">
         <span>Tamaño de trabajo (px)</span>
         <select id="size">
-          <option value="128" selected>128 × 128 · rápido</option>
+          <option value="128">128 × 128 · rápido</option>
           <option value="192">192 × 192</option>
-          <option value="256">256 × 256 · lento</option>
+          <option value="256" selected>256 × 256</option>
+          <option value="512">512 × 512 · muy lento</option>
         </select>
       </label>
     </div>
@@ -250,20 +254,20 @@
     <div class="group">
       <div class="glabel" data-n="03">Alfa · regularización TV</div>
       <div class="seg" role="tablist">
-        <button id="mFijo" aria-pressed="true">Alfa fijo</button>
-        <button id="mGrid" aria-pressed="false">Grid search</button>
+        <button id="mFijo" aria-pressed="false">Alfa fijo</button>
+        <button id="mGrid" aria-pressed="true">Grid search</button>
       </div>
-      <div id="fijoWrap" style="margin-top:12px">
+      <div id="fijoWrap" class="hidden" style="margin-top:12px">
         <label class="field"><span>alfa</span>
           <input type="number" id="alfa" value="0.1" min="0.001" max="2" step="0.01"></label>
       </div>
-      <div id="gridWrap" class="hidden" style="margin-top:12px">
+      <div id="gridWrap" style="margin-top:12px">
         <div class="row2">
-          <label class="field"><span>alfa min</span><input type="number" id="alfaMin" value="0.01" min="0.001" step="0.01"></label>
-          <label class="field"><span>alfa max</span><input type="number" id="alfaMax" value="0.3" min="0.001" step="0.01"></label>
+          <label class="field"><span>alfa min</span><input type="number" id="alfaMin" value="0.001" min="0.001" step="0.001"></label>
+          <label class="field"><span>alfa max</span><input type="number" id="alfaMax" value="1" min="0.001" step="0.01"></label>
         </div>
         <label class="field"><span># de alfas a probar</span>
-          <div class="rangewrap"><input type="range" id="nAlfas" min="3" max="20" step="1" value="6"><span class="val mono" id="nAlfasVal">6</span></div></label>
+          <div class="rangewrap"><input type="range" id="nAlfas" min="3" max="20" step="1" value="20"><span class="val mono" id="nAlfasVal">20</span></div></label>
       </div>
     </div>
 
@@ -322,7 +326,7 @@
         la relación entre señal y error.
       </div>
       
-      <div class="frames">
+      <div class="frames" id="frames">
         <figure id="figOrig">
           <div class="frame"><span class="empty">original</span></div>
           <figcaption><span class="dot ink"></span>Original</figcaption>
@@ -331,7 +335,7 @@
           <div class="frame"><canvas id="cGray"></canvas></div>
           <figcaption><span class="dot ink"></span>Escala de grises</figcaption>
         </figure>
-        <figure>
+        <figure id="figNoisy">
           <div class="frame noisy"><canvas id="cNoisy"></canvas></div>
           <figcaption><span class="dot amber"></span>Ruidosa<span class="ps mono" id="psNoisy"></span></figcaption>
         </figure>
@@ -548,7 +552,7 @@ boot();
 $("L").oninput = e => $("Lval").textContent = e.target.value;
 $("nAlfas").oninput = e => $("nAlfasVal").textContent = e.target.value;
 
-let modo = "fijo";
+let modo = "grid";
 function setModo(m){
   modo = m;
   $("mFijo").setAttribute("aria-pressed", m==="fijo");
@@ -783,6 +787,9 @@ $("run").onclick = async () => {
   await new Promise(r => setTimeout(r, 60)); // deja pintar el estado antes de bloquear
 
   try{
+    $("frames").classList.toggle("n3", !addnoise);
+    $("figNoisy").classList.toggle("hidden", !addnoise);
+
     const flat = grayFromDrawable(currentDrawable, size);
     renderGray($("cGray"), flat, size, size);
     const params = {
@@ -802,7 +809,7 @@ $("run").onclick = async () => {
     proxy.destroy(); pyParams.destroy();
     const dt = (performance.now()-t0)/1000;
 
-    renderGray($("cNoisy"), res.noisy, size, size);
+    if(addnoise) renderGray($("cNoisy"), res.noisy, size, size);
     renderGray($("cRest"),  res.restored, size, size);
 
     $("results").classList.remove("hidden");
@@ -810,7 +817,7 @@ $("run").onclick = async () => {
     $("sIters").textContent = res.iters;
     $("sTime").textContent  = dt.toFixed(1) + " s";
 
-    if(res.psnr_restaurada !== null){
+    if(res.psnr_restaurada != null){
       const gain = res.psnr_restaurada - res.psnr_ruidosa;
       $("gain").innerHTML = "+" + gain.toFixed(1) + "<small> dB</small>";
       $("psRest").textContent  = res.psnr_restaurada.toFixed(2) + " dB";

@@ -1,22 +1,22 @@
-import {solve} from './solver.js?v=0.1.2';
-import {openMP4} from './mp4.js?v=0.1.2';
-import {WebM} from './webm.js?v=0.1.2';
-import {presentationBuffer} from './presentation.js?v=0.1.2';
+import {solve} from './solver.js?v=0.1.3';
+import {openMP4} from './mp4.js?v=0.1.3';
+import {WebM} from './webm.js?v=0.1.3';
+import {presentationBuffer} from './presentation.js?v=0.1.3';
 const sleep=()=>new Promise(r=>setTimeout(r,4));
-self.onmessage=async ({data:m})=>{try{
+self.onmessage=async ({data:m})=>{let decoder=null,encoder=null;try{
  const src=await openMP4(m.file);
  if(m.kind==='inspect'){postMessage({kind:'info',w:src.w,h:src.h,count:src.count,fps:src.fps,codec:src.codec});return;}
  const {w,h,block,alpha,beta,mu,eps,maxit}=m; const N=w*h;
  if(!self.VideoDecoder||!self.VideoEncoder||!self.OffscreenCanvas)throw Error('Se requiere un navegador con WebCodecs y OffscreenCanvas.');
- const dc={codec:src.codec,description:src.description,codedWidth:src.w,codedHeight:src.h};
- const ec={codec:'vp8',width:w,height:h,bitrate:Math.max(250000,Math.round(w*h*src.fps*.09)),framerate:src.fps,latencyMode:'realtime'};
+ const dc={codec:src.codec,description:src.description,codedWidth:src.w,codedHeight:src.h,hardwareAcceleration:'prefer-software',optimizeForLatency:false};
+ const ec={codec:'vp8',width:w,height:h,bitrate:Math.max(250000,Math.round(w*h*src.fps*.09)),framerate:src.fps,latencyMode:'quality'};
  if(!(await VideoDecoder.isConfigSupported(dc)).supported)throw Error('El navegador no admite este perfil H.264.');
  if(!(await VideoEncoder.isConfigSupported(ec)).supported)throw Error('El navegador no admite codificación VP8.');
  const mux=new WebM(w,h),frames=[],canvas=new OffscreenCanvas(w,h),ctx=canvas.getContext('2d',{willReadFrequently:true});
- let fatal=null,done=0,decoded=0,win=0,failed=0,maxCert=0,seconds=0,lastOut=-1;const start=performance.now();
- const encoder=new VideoEncoder({output:c=>mux.add(c),error:e=>fatal=e});encoder.configure(ec);
+ let fatal=null,done=0,decoded=0,win=0,failed=0,maxCert=0,seconds=0,lastOut=-1,encoded=0;const start=performance.now();
+ encoder=new VideoEncoder({output:c=>{try{mux.add(c);encoded++;}catch(e){fatal=e;}},error:e=>fatal=e});encoder.configure(ec);
  const reorder=presentationBuffer(src.timestamps,f=>frames.push(f),Math.min(128,Math.max(4,Math.floor(128*1048576/N))));
- const decoder=new VideoDecoder({output:frame=>{try{
+ decoder=new VideoDecoder({output:frame=>{try{if(fatal)return;
   ctx.drawImage(frame,0,0,w,h);const pix=ctx.getImageData(0,0,w,h).data,raw=new Uint8Array(N);
   for(let i=0,j=0;i<N;i++,j+=4)raw[i]=Math.round(.2126*pix[j]+.7152*pix[j+1]+.0722*pix[j+2]);
   reorder.push({raw,ts:frame.timestamp,duration:frame.duration||Math.round(1e6/src.fps)});decoded++;
@@ -44,6 +44,6 @@ self.onmessage=async ({data:m})=>{try{
   while(frames.length>block)await process(false);
  }
  await decoder.flush();if(fatal)throw fatal;reorder.finish();while(frames.length>block)await process(false);await process(true);await encoder.flush();if(fatal)throw fatal;
- decoder.close();encoder.close();if(done!==decoded||decoded!==src.count)throw Error(`Conteo de cuadros inesperado: ${done}/${decoded}/${src.count}`);
+ decoder.close();encoder.close();if(done!==decoded||decoded!==src.count||encoded!==done)throw Error(`Conteo de cuadros inesperado: exportados ${encoded}, enviados ${done}, decodificados ${decoded}, esperados ${src.count}`);
  postMessage({kind:'result',blob:mux.blob(),done,win,failed,maxCert,seconds,wall:(performance.now()-start)/1000,w,h});
- }catch(e){postMessage({kind:'error',message:String(e.message||e)});}};
+ }catch(e){postMessage({kind:'error',message:String(e.message||e)});}finally{for(const codec of [decoder,encoder]){try{if(codec&&codec.state!=='closed')codec.close();}catch{}}self.close();}};

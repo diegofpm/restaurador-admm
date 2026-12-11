@@ -11,7 +11,7 @@ export function presentationBuffer(timestamps,emit,maxPending=64){
    if(!pending.has(ts))pending.set(ts,[]);
    pending.get(ts).push(frame);buffered++;
    while(next<expected.length){const t=expected[next],q=pending.get(t);if(!q?.length)break;const f=q.shift();if(!q.length)pending.delete(t);emit({...f,id:next++});buffered--;}
-   if(buffered>maxPending)throw Error('El reordenamiento supera el límite de memoria. Prueba una resolución menor o convierte el MP4 a H.264 convencional.');
+   if(buffered>maxPending)throw Error('El decodificador no entregó a tiempo el fotograma '+(next+1)+' (PTS '+expected[next]+' μs); '+buffered+' fotogramas posteriores en espera. Se canceló para proteger la memoria, sin eliminar el original.');
   },
   finish(){if(next!==expected.length||buffered!==0)throw Error('Faltan fotogramas del decodificador: '+next+'/'+expected.length);},
   get count(){return next;}

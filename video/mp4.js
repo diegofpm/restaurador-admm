@@ -19,5 +19,6 @@ export async function openMP4(file){
  const dur=[];for(const [n,delta] of table('stts',2))for(let j=0;j<n;j++)dur.push(delta);if(dur.length!==count)throw Error('stts inválido');
  const ctts=child(st,'ctts'),co=[];if(ctts){const a=ctts.a;for(let i=0;i<u(a+4);i++){const n=u(a+8+i*8),v=moov[a]===1?s(a+12+i*8):u(a+12+i*8);for(let j=0;j<n;j++)co.push(v);}}
  const keys=child(st,'stss')?new Set(table('stss',1).map(x=>x[0])):null;let dt=0;const pts=dur.map((v,i)=>{const p=dt+(co[i]||0);dt+=v;return p;});let min=Infinity;for(const p of pts)min=Math.min(min,p);
- return {w,h,count,fps:count*ts/dt,codec,description:desc,async sample(i){return new EncodedVideoChunk({type:!keys||keys.has(i+1)?'key':'delta',timestamp:Math.round((pts[i]-min)*1e6/ts),duration:Math.round(dur[i]*1e6/ts),data:await read(offsets[i],sizes[i])});}};
+ const timestamps=pts.map(p=>Math.round((p-min)*1e6/ts));
+ return {w,h,count,fps:count*ts/dt,codec,description:desc,timestamps,async sample(i){return new EncodedVideoChunk({type:!keys||keys.has(i+1)?'key':'delta',timestamp:timestamps[i],duration:Math.round(dur[i]*1e6/ts),data:await read(offsets[i],sizes[i])});}};
 }

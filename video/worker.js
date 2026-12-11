@@ -1,6 +1,7 @@
 import {solve} from './solver.js';
 import {openMP4} from './mp4.js';
 import {WebM} from './webm.js';
+import {presentationBuffer} from './presentation.js';
 const sleep=()=>new Promise(r=>setTimeout(r,4));
 self.onmessage=async ({data:m})=>{try{
  const src=await openMP4(m.file);
@@ -12,13 +13,13 @@ self.onmessage=async ({data:m})=>{try{
  if(!(await VideoDecoder.isConfigSupported(dc)).supported)throw Error('El navegador no admite este perfil H.264.');
  if(!(await VideoEncoder.isConfigSupported(ec)).supported)throw Error('El navegador no admite codificación VP8.');
  const mux=new WebM(w,h),frames=[],canvas=new OffscreenCanvas(w,h),ctx=canvas.getContext('2d',{willReadFrequently:true});
- let fatal=null,done=0,decoded=0,win=0,failed=0,maxCert=0,seconds=0,last=-Infinity,lastOut=-1;const start=performance.now();
+ let fatal=null,done=0,decoded=0,win=0,failed=0,maxCert=0,seconds=0,lastOut=-1;const start=performance.now();
  const encoder=new VideoEncoder({output:c=>mux.add(c),error:e=>fatal=e});encoder.configure(ec);
+ const reorder=presentationBuffer(src.timestamps,f=>frames.push(f),Math.min(128,Math.max(4,Math.floor(128*1048576/N))));
  const decoder=new VideoDecoder({output:frame=>{try{
-  if(frame.timestamp<last)throw Error('Fotogramas fuera de orden de presentación.');last=frame.timestamp;
   ctx.drawImage(frame,0,0,w,h);const pix=ctx.getImageData(0,0,w,h).data,raw=new Uint8Array(N);
   for(let i=0,j=0;i<N;i++,j+=4)raw[i]=Math.round(.2126*pix[j]+.7152*pix[j+1]+.0722*pix[j+2]);
-  frames.push({raw,ts:frame.timestamp,duration:frame.duration||Math.round(1e6/src.fps),id:decoded++});
+  reorder.push({raw,ts:frame.timestamp,duration:frame.duration||Math.round(1e6/src.fps)});decoded++;
  }catch(e){fatal=e;}finally{frame.close();}},error:e=>fatal=e});decoder.configure(dc);
  async function process(final){
   if(!frames.length)return;
@@ -42,7 +43,7 @@ self.onmessage=async ({data:m})=>{try{
   while(decoder.decodeQueueSize>4){if(fatal)throw fatal; if(frames.length>block)await process(false);else await sleep();}
   while(frames.length>block)await process(false);
  }
- await decoder.flush();if(fatal)throw fatal;while(frames.length>block)await process(false);await process(true);await encoder.flush();if(fatal)throw fatal;
+ await decoder.flush();if(fatal)throw fatal;reorder.finish();while(frames.length>block)await process(false);await process(true);await encoder.flush();if(fatal)throw fatal;
  decoder.close();encoder.close();if(done!==decoded||decoded!==src.count)throw Error(`Conteo de cuadros inesperado: ${done}/${decoded}/${src.count}`);
  postMessage({kind:'result',blob:mux.blob(),done,win,failed,maxCert,seconds,wall:(performance.now()-start)/1000,w,h});
  }catch(e){postMessage({kind:'error',message:String(e.message||e)});}};

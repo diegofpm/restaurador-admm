@@ -1,4 +1,13 @@
 // Minimal non-fragmented AVC MP4 reader. Reads only moov and individual compressed samples.
+function compositionOffset(raw,version,duration){
+ if(version===1)return raw>=0x80000000?raw-0x100000000:raw;
+ if(version!==0)throw Error('Versión ctts no compatible: '+version);
+ // Some encoders store small negative offsets as signed int32 in a v0 table.
+ // Only repair when the unsigned interpretation exceeds the whole track duration
+ // and the signed interpretation is within that duration.
+ const signed=raw-0x100000000;
+ return raw>=0x80000000&&raw>duration&&signed>=-duration?signed:raw;
+}
 export async function openMP4(file){
  const read=async(a,n)=>new Uint8Array(await file.slice(a,a+n).arrayBuffer());
  const type=(a,i)=>String.fromCharCode(...a.subarray(i,i+4));let pos=0,moov;
@@ -17,7 +26,7 @@ export async function openMP4(file){
  const chunks=child(st,'stco')?table('stco',1).map(x=>x[0]):(()=>{const x=get('co64');return Array.from({length:u(x+4)},(_,i)=>Number(d.getBigUint64(x+8+i*8)));})();
  const sc=table('stsc',3),offsets=[];let ix=0,si=0;for(let i=0;i<chunks.length;i++){while(ix+1<sc.length&&sc[ix+1][0]<=i+1)ix++;if(sc[ix][2]!==1)throw Error('Cambio de descripción no soportado');let o=chunks[i];for(let j=0;j<sc[ix][1]&&si<count;j++,si++){offsets.push(o);o+=sizes[si];}}if(si!==count)throw Error('Índice MP4 incompleto');
  const dur=[];for(const [n,delta] of table('stts',2))for(let j=0;j<n;j++)dur.push(delta);if(dur.length!==count)throw Error('stts inválido');
- const ctts=child(st,'ctts'),co=[];if(ctts){const a=ctts.a;for(let i=0;i<u(a+4);i++){const n=u(a+8+i*8),v=moov[a]===1?s(a+12+i*8):u(a+12+i*8);for(let j=0;j<n;j++)co.push(v);}}
+ const ctts=child(st,'ctts'),co=[];if(ctts){const a=ctts.a,trackDuration=dur.reduce((sum,v)=>sum+v,0);for(let i=0;i<u(a+4);i++){const n=u(a+8+i*8),v=compositionOffset(u(a+12+i*8),moov[a],trackDuration);if(co.length+n>count)throw Error('ctts inválido: demasiadas muestras');for(let j=0;j<n;j++)co.push(v);}if(co.length!==count)throw Error('ctts inválido: faltan muestras');}
  const keys=child(st,'stss')?new Set(table('stss',1).map(x=>x[0])):null;let dt=0;const pts=dur.map((v,i)=>{const p=dt+(co[i]||0);dt+=v;return p;});let min=Infinity;for(const p of pts)min=Math.min(min,p);
  const timestamps=pts.map(p=>Math.round((p-min)*1e6/ts));
  return {w,h,count,fps:count*ts/dt,codec,description:desc,timestamps,async sample(i){return new EncodedVideoChunk({type:!keys||keys.has(i+1)?'key':'delta',timestamp:timestamps[i],duration:Math.round(dur[i]*1e6/ts),data:await read(offsets[i],sizes[i])});}};

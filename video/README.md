@@ -16,3 +16,6 @@ El código del restaurador de imágenes en la raíz del repositorio permanece in
 
 ## v0.1.3
 Cierre explícito de códecs y Worker al terminar, cancelar o fallar; revocación de resultados anteriores. Decodificación con preferencia por software y sin modo de baja latencia; codificación VP8 en modo calidad y comprobación del número de cuadros codificados. El límite del búfer se conserva; si falta un cuadro se reporta su posición y PTS. No se omiten ni inventan cuadros para continuar. La preferencia por software depende del navegador. No se ha validado aún de extremo a extremo en Brave.
+
+## v0.1.4
+Corrige la interpretación de offsets de composición negativos almacenados en tablas CTTS v0 no conformes, cuando el valor sin signo excede la duración de la pista y el valor con signo queda dentro de ella. Conserva el tratamiento de CTTS v1 y valida el número de muestras. No se aumenta el búfer ni se descartan cuadros. La reparación es una heurística de compatibilidad para archivos con metadatos no conformes; no altera el video original.

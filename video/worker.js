@@ -1,7 +1,7 @@
-import {solve} from './solver.js?v=0.1.3';
-import {openMP4} from './mp4.js?v=0.1.3';
-import {WebM} from './webm.js?v=0.1.3';
-import {presentationBuffer} from './presentation.js?v=0.1.3';
+import {solve} from './solver.js?v=0.1.4';
+import {openMP4} from './mp4.js?v=0.1.4';
+import {WebM} from './webm.js?v=0.1.4';
+import {presentationBuffer} from './presentation.js?v=0.1.4';
 const sleep=()=>new Promise(r=>setTimeout(r,4));
 self.onmessage=async ({data:m})=>{let decoder=null,encoder=null;try{
  const src=await openMP4(m.file);
